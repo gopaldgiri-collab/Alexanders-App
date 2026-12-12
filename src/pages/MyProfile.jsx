@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Eye, Heart } from "lucide-react";
 import { toast } from "sonner";
-import { api, apiMessage } from "@/lib/api";
+import { api, apiMessage, publicShareUrl } from "@/lib/api";
 import { ErrorState, LoadingScreen } from "@/components/alexander/States";
 import { ChipPicker, CompletenessCard, PersonPhoto } from "@/components/people/PeopleUI";
 import { PhotoGalleryManager } from "@/components/people/PhotoGallery";
@@ -215,7 +215,7 @@ function ProfileShare({ alexanderId }) {
   if (state === "private") {
     return <p data-testid="profile-share-unavailable" className="rounded-2xl bg-[#ffffff] px-4 py-3 text-[12px] text-slate-500">Profile sharing is off because your profile isn't public. You can change this in Privacy settings.</p>;
   }
-  const url = `${window.location.origin}/api/public/share/profile/${alexanderId}`;
+  const url = publicShareUrl("profile", alexanderId);
   return (
     <section data-testid="profile-share" className="rounded-3xl border border-gold/25 bg-[#ffffff] p-5">
       <p className="text-sm font-semibold text-slate-100">Share my profile</p>

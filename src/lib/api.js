@@ -5,6 +5,10 @@ export const API = `${BACKEND_URL}/api`;
 
 export const api = axios.create({ baseURL: API, withCredentials: true });
 
+export function publicShareUrl(type, id) {
+  return `${BACKEND_URL.replace(/\/+$/, "")}/api/public/share/${type}/${id}`;
+}
+
 export function apiMessage(error, fallback = "Something went wrong. Please try again.") {
   const detail = error?.response?.data?.detail;
   if (!detail) return error?.message === "Network Error" ? "Cannot reach Alexander. Please try again." : fallback;

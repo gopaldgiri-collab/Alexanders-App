@@ -8,13 +8,12 @@ import { Reveal } from "@/components/marketing/Motion";
 import { FAQS, SEO_CITIES, SEO_INTERESTS } from "@/constants/marketing";
 import { ACCENT, CITY_IMAGES, EXPERIENCE_EMOJI, PEOPLE_IMAGES } from "@/constants/people";
 import { useAuth } from "@/context/AuthContext";
-import { api } from "@/lib/api";
+import { api, publicShareUrl } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { SITE_URL } from "@/lib/seo";
 import { ShareButtons } from "@/components/people/InviteCard";
 
-const BACKEND = process.env.REACT_APP_BACKEND_URL;
 const faqSubset = (qs) => FAQS.filter((f) => qs.includes(f.q));
 const faqLd = (items) => ({ "@context": "https://schema.org", "@type": "FAQPage",
   mainEntity: items.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) });
@@ -228,7 +227,7 @@ export function CityHub({ dating = false }) {
               <PrimaryCta testId="city-hub-join">Join free</PrimaryCta>
             </div>
             <div className="mt-4 max-w-md" data-testid="city-hub-share">
-              <ShareButtons url={`${typeof window !== "undefined" ? window.location.origin : SITE_URL}/api/public/share/city/${slug}`}
+              <ShareButtons url={publicShareUrl("city", slug)}
                 title={`People & Experiences in ${name} — Alexanders.life`} text={`People & Experiences in ${name} on Alexanders.life`} testId="city-share" />
             </div>
             {data && <p className="mt-5 text-[12px] opacity-80" data-testid="city-hub-members">{dating ? data.dating_members.label : data.members.label} in {name}</p>}
@@ -302,7 +301,7 @@ export function InterestHub() {
         <p className="mt-4 max-w-2xl text-lg text-slate-400">Find people who love {name.toLowerCase()} as much as you do — for friendship, activities, travel, dating or simply a great conversation.</p>
         <div className="mt-7 flex flex-wrap gap-3">
           <PrimaryCta testId="interest-hub-join">Join free</PrimaryCta>
-          <button type="button" onClick={() => share(`${BACKEND}/api/public/share/interest/${slug}`, `${name} Lovers on Alexanders.life`)} data-testid="interest-hub-share"
+          <button type="button" onClick={() => share(publicShareUrl("interest", slug), `${name} Lovers on Alexanders.life`)} data-testid="interest-hub-share"
             className="inline-flex items-center gap-2 rounded-full border border-gold/40 px-5 py-3 text-sm font-semibold text-gold-deep"><Share2 className="h-4 w-4" /> Share</button>
         </div>
         {data && <p className="mt-4 text-[12px] text-slate-500">{data.members.label} · shown as a community total only</p>}
@@ -376,7 +375,7 @@ export function PublicExperience() {
               <PrimaryCta testId="public-experience-join">Join to take part</PrimaryCta>
             </div>
             <div className="mt-4" data-testid="public-experience-share">
-              <ShareButtons url={`${window.location.origin}/api/public/share/experience/${experienceId}`} title={e.title}
+              <ShareButtons url={publicShareUrl("experience", experienceId)} title={e.title}
                 text={`${e.title} — join me on Alexanders.life`} testId="public-experience-share" />
             </div>
             <p className="mt-5 text-[12px] text-slate-500">Who's going is only visible to members. Alexanders.life is 18+.</p>

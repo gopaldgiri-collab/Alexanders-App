@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, CalendarDays, Clock, MapPin, Share2, Sparkles, Users } from "lucide-react";
 import { toast } from "sonner";
-import { api, apiMessage } from "@/lib/api";
+import { api, apiMessage, publicShareUrl } from "@/lib/api";
 import { ErrorState, InlineLoader, LoadingScreen } from "@/components/alexander/States";
 import { ReportDialog } from "@/components/alexander/ReportDialog";
 import { PersonPhoto, SectionTitle } from "@/components/people/PeopleUI";
@@ -26,7 +26,7 @@ const SECTIONS = [
 const GROUP_EMOJI = { FOOD: "🍽", COFFEE: "☕", SPORTS: "🏏", MOVIES: "🎬", MUSIC: "🎵", TRAVEL: "✈️", FITNESS: "💪", ART: "🎨", GAMING: "🎮", LEARNING: "📚", OUTDOOR: "⛰", SOCIAL: "🎉" };
 
 export function shareExperience(e) {
-  const url = `${process.env.REACT_APP_BACKEND_URL}/api/public/share/experience/${e.experience_id}`;
+  const url = publicShareUrl("experience", e.experience_id);
   if (navigator.share) {
     navigator.share({ title: e.title, text: `${e.title} on Alexanders.life`, url }).catch(() => {});
   } else {
@@ -186,7 +186,7 @@ export function ExperienceDetail() {
             <h1 data-testid="experience-title" className="display mt-2 text-3xl text-slate-100">{e.title}</h1>
             {e.visibility === "PUBLIC" && !["CANCELLED", "REMOVED"].includes(e.status) && (
               <div className="mt-3 max-w-lg" data-testid="experience-share">
-                <ShareButtons url={`${window.location.origin}/api/public/share/experience/${e.experience_id}`} title={e.title}
+                <ShareButtons url={publicShareUrl("experience", e.experience_id)} title={e.title}
                   text={`${e.title} — join me on Alexanders.life`} testId="experience-share" />
               </div>
             )}
