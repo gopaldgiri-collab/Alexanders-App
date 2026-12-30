@@ -1,8 +1,25 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { claimPendingInvite } from "@/lib/invite";
 import { api } from "@/lib/api";
 
 const AuthContext = createContext(null);
+
+/**
+ * Map the Node backend's auth responses into the session shape the app expects:
+ *   { account: { onboarding_status }, identity: { alexander_id }, user, authenticated }
+ * The backend user carries `alexander_id` (the public handle). A newly
+ * registered user is treated as onboarded so they land on the dashboard.
+ */
+function normalizeSession(data) {
+  if (!data) return false;
+  const user = data.user || data;
+  const alexanderId = user.alexander_id || user.name || user.handle || "Alexander";
+  return {
+    authenticated: data.authenticated !== false,
+    account: { onboarding_status: user.onboarding_status || "COMPLETED" },
+    identity: { alexander_id: alexanderId },
+    user
+  };
+}
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
@@ -11,20 +28,11 @@ export function AuthProvider({ children }) {
   const refresh = useCallback(async () => {
     try {
       const { data } = await api.get("/auth/me");
-      setSession(data);
-      return data;
+      const next = normalizeSession(data);
+      setSession(next);
+      return next;
     } catch (error) {
-      if (error?.response?.status === 401) {
-        try {
-          await api.post("/auth/refresh");
-          const { data } = await api.get("/auth/me");
-          setSession(data);
-          return data;
-        } catch {
-          setSession(false);
-          return false;
-        }
-      }
+      // No refresh endpoint on the Node backend; any failure means signed out.
       setSession(false);
       return false;
     } finally {
@@ -33,35 +41,31 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    // Returning from Google OAuth: AuthCallback exchanges the session first.
-    if (window.location.hash?.includes("session_id=")) {
-      setLoading(false);
-      return;
-    }
     refresh();
   }, [refresh]);
 
   const login = useCallback(async (email, password) => {
     const { data } = await api.post("/auth/login", { email, password });
-    setSession(data);
+    const next = normalizeSession(data);
+    setSession(next);
     setLoading(false);
-    return data;
+    return next;
   }, []);
 
   const register = useCallback(async (email, password) => {
     const { data } = await api.post("/auth/register", { email, password });
-    await claimPendingInvite();
-    setSession(data);
+    const next = normalizeSession(data);
+    setSession(next);
     setLoading(false);
-    return data;
+    return next;
   }, []);
 
-  const exchangeGoogleSession = useCallback(async (sessionId) => {
-    const { data } = await api.post("/auth/google/session", { session_id: sessionId });
-    await claimPendingInvite();
-    setSession(data);
+  const loginWithGoogle = useCallback(async (credential) => {
+    const { data } = await api.post("/auth/google", { credential });
+    const next = normalizeSession(data);
+    setSession(next);
     setLoading(false);
-    return data;
+    return next;
   }, []);
 
   const logout = useCallback(async () => {
@@ -73,8 +77,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ session, loading, refresh, login, register, logout, exchangeGoogleSession, setSession }),
-    [session, loading, refresh, login, register, logout, exchangeGoogleSession]
+    () => ({ session, loading, refresh, login, register, loginWithGoogle, logout, setSession }),
+    [session, loading, refresh, login, register, loginWithGoogle, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

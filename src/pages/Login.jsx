@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/context/AuthContext";
 import { apiMessage } from "@/lib/api";
+import { GoogleSignIn } from "@/components/alexander/GoogleSignIn";
 
 export default function Login() {
   const { login } = useAuth();
@@ -26,18 +27,12 @@ export default function Login() {
     try {
       const session = await login(email, password);
       const complete = session?.account?.onboarding_status === "COMPLETED";
-      navigate(complete ? from || "/dashboard" : "/onboarding", { replace: true });
+      navigate(complete ? from || "/dashboard" : "/dashboard", { replace: true });
     } catch (err) {
       setError(apiMessage(err, "We could not sign you in. Please try again."));
     } finally {
       setBusy(false);
     }
-  };
-
-  const googleLogin = () => {
-    // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
-    const redirectUrl = window.location.origin + "/dashboard";
-    window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
   };
 
   return (
@@ -89,10 +84,7 @@ export default function Login() {
         <span className="h-px flex-1 bg-white/10" />
       </div>
 
-      <Button variant="outline" onClick={googleLogin} data-testid="login-google-button"
-        className="h-11 w-full rounded-full border-white/15 bg-transparent text-slate-200 hover:border-gold/40 hover:text-gold-light">
-        Continue with Google
-      </Button>
+      <GoogleSignIn testId="login-google-button" />
     </AuthLayout>
   );
 }

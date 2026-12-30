@@ -8,6 +8,9 @@ const { OAuth2Client } = require("google-auth-library");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+// Passenger does not set NODE_ENV; default to production so session cookies
+// are marked Secure on the HTTPS site.
+process.env.NODE_ENV = process.env.NODE_ENV || "production";
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
 
 const db = mysql.createPool({
@@ -33,12 +36,37 @@ function hashToken(token) {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
+// The users table has no `name` column; the public handle is `alexander_id`.
+// Derive a unique handle from the email local-part, with a short suffix when
+// needed to satisfy the UNIQUE constraint.
+async function uniqueAlexanderId(email) {
+  const base = String(email.split("@")[0] || "alexander")
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, "")
+    .slice(0, 32) || "alexander";
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const suffix = attempt === 0 ? "" : crypto.randomBytes(2).toString("hex");
+    const candidate = `${base}${suffix}`.slice(0, 40);
+    try {
+      const [rows] = await db.execute(
+        "SELECT id FROM users WHERE alexander_id = ? LIMIT 1",
+        [candidate]
+      );
+      if (!rows.length) return candidate;
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  }
+  return `${base}${crypto.randomBytes(3).toString("hex")}`.slice(0, 40);
+}
+
 async function createSession(userId, res) {
   const token = createToken();
   const tokenHash = hashToken(token);
 
   await db.execute(
-    `INSERT INTO sessions
+    `INSERT INTO auth_sessions
       (user_id, token_hash, expires_at)
      VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 30 DAY))`,
     [userId, tokenHash]
@@ -58,11 +86,11 @@ async function getUser(req) {
   if (!token) return null;
 
   const [rows] = await db.execute(
-    `SELECT users.id, users.email, users.name
-     FROM sessions
-     JOIN users ON users.id = sessions.user_id
-     WHERE sessions.token_hash = ?
-       AND sessions.expires_at > NOW()
+    `SELECT users.id, users.email, users.alexander_id
+     FROM auth_sessions
+     JOIN users ON users.id = auth_sessions.user_id
+     WHERE auth_sessions.token_hash = ?
+       AND auth_sessions.expires_at > NOW()
      LIMIT 1`,
     [hashToken(token)]
   );
@@ -103,7 +131,7 @@ app.get("/api/health", async (req, res) => {
 
 app.post("/api/auth/register", async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { email, password } = req.body;
 
     if (!email || !password || password.length < 8) {
       return res.status(400).json({
@@ -114,11 +142,12 @@ app.post("/api/auth/register", async (req, res) => {
 
     const normalizedEmail = email.trim().toLowerCase();
     const passwordHash = await bcrypt.hash(password, 12);
+    const alexanderId = await uniqueAlexanderId(normalizedEmail);
 
     const [result] = await db.execute(
-      `INSERT INTO users (name, email, password_hash)
+      `INSERT INTO users (email, password_hash, alexander_id)
        VALUES (?, ?, ?)`,
-      [name || null, normalizedEmail, passwordHash]
+      [normalizedEmail, passwordHash, alexanderId]
     );
 
     await createSession(result.insertId, res);
@@ -126,8 +155,9 @@ app.post("/api/auth/register", async (req, res) => {
     res.status(201).json({
       ok: true,
       user: {
-        name: name || null,
-        email: normalizedEmail
+        id: result.insertId,
+        email: normalizedEmail,
+        alexander_id: alexanderId
       }
     });
   } catch (error) {
@@ -152,7 +182,7 @@ app.post("/api/auth/login", async (req, res) => {
     const password = String(req.body.password || "");
 
     const [rows] = await db.execute(
-      `SELECT id, name, email, password_hash
+      `SELECT id, alexander_id, email, password_hash
        FROM users
        WHERE email = ?
        LIMIT 1`,
@@ -182,8 +212,9 @@ app.post("/api/auth/login", async (req, res) => {
     res.json({
       ok: true,
       user: {
-        name: user.name,
-        email: user.email
+        id: user.id,
+        email: user.email,
+        alexander_id: user.alexander_id
       }
     });
   } catch (error) {
@@ -193,6 +224,12 @@ app.post("/api/auth/login", async (req, res) => {
       message: "Login could not be completed."
     });
   }
+});
+
+// Public client ID for Google Identity Services in the browser. Only the
+// client ID (never the secret) is exposed; the secret stays server-side.
+app.get("/api/auth/google/config", (req, res) => {
+  res.json({ client_id: GOOGLE_CLIENT_ID || null });
 });
 
 app.post("/api/auth/google", async (req, res) => {
@@ -230,30 +267,28 @@ app.post("/api/auth/google", async (req, res) => {
     const email = profile.email.toLowerCase();
 
     const [existingRows] = await db.execute(
-      `SELECT id, name, email FROM users WHERE email = ? LIMIT 1`,
+      `SELECT id, alexander_id, email FROM users WHERE email = ? LIMIT 1`,
       [email]
     );
 
     let user = existingRows[0];
 
     if (!user) {
+      const alexanderId = await uniqueAlexanderId(email);
       const [result] = await db.execute(
-        `INSERT INTO users
-          (name, email, google_sub, email_verified)
-         VALUES (?, ?, ?, 1)`,
-        [profile.name || null, email, profile.sub]
+        `INSERT INTO users (email, password_hash, alexander_id, google_sub)
+         VALUES (?, '', ?, ?)`,
+        [email, alexanderId, profile.sub]
       );
 
       user = {
         id: result.insertId,
-        name: profile.name || null,
+        alexander_id: alexanderId,
         email
       };
     } else {
       await db.execute(
-        `UPDATE users
-         SET google_sub = ?, email_verified = 1
-         WHERE id = ?`,
+        `UPDATE users SET google_sub = COALESCE(google_sub, ?) WHERE id = ?`,
         [profile.sub, user.id]
       );
     }
@@ -263,8 +298,9 @@ app.post("/api/auth/google", async (req, res) => {
     res.json({
       ok: true,
       user: {
-        name: user.name,
-        email: user.email
+        id: user.id,
+        email: user.email,
+        alexander_id: user.alexander_id
       }
     });
   } catch (error) {
@@ -285,7 +321,7 @@ app.post("/api/auth/logout", async (req, res) => {
 
   if (token) {
     await db.execute(
-      "DELETE FROM sessions WHERE token_hash = ?",
+      "DELETE FROM auth_sessions WHERE token_hash = ?",
       [hashToken(token)]
     );
   }

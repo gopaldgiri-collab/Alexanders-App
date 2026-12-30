@@ -1,29 +1,41 @@
 import axios from "axios";
 
-export const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-export const API = `${BACKEND_URL}/api`;
+// Same-origin API: the Node backend serves /api/* from app.alexanders.life.
+// No separate backend URL is required.
+export const BACKEND_URL = "";
+export const API = "/api";
 
 export const api = axios.create({ baseURL: API, withCredentials: true });
 
 export function publicShareUrl(type, id) {
-  return `${BACKEND_URL.replace(/\/+$/, "")}/api/public/share/${type}/${id}`;
+  return `/api/public/share/${type}/${id}`;
 }
 
+/**
+ * Pull a human-readable message out of an Axios error. The Node backend
+ * responds with { error, message }; older shapes (detail / msg) are still
+ * handled so a network or unexpected error never shows a blank screen.
+ */
 export function apiMessage(error, fallback = "Something went wrong. Please try again.") {
-  const detail = error?.response?.data?.detail;
-  if (!detail) return error?.message === "Network Error" ? "Cannot reach Alexander. Please try again." : fallback;
-  if (typeof detail === "string") return detail;
-  if (Array.isArray(detail)) {
-    return detail.map((e) => (typeof e?.msg === "string" ? e.msg : "")).filter(Boolean).join(" ") || fallback;
+  const data = error?.response?.data;
+  if (!data) {
+    return error?.message === "Network Error"
+      ? "Cannot reach Alexander. Please try again."
+      : fallback;
   }
-  if (typeof detail.message === "string") return detail.message;
-  if (typeof detail.msg === "string") return detail.msg;
+  if (typeof data === "string") return data;
+  if (typeof data.message === "string") return data.message;
+  if (typeof data.msg === "string") return data.msg;
+  if (typeof data.detail === "string") return data.detail;
+  if (Array.isArray(data.detail)) {
+    return data.detail.map((e) => (typeof e?.msg === "string" ? e.msg : "")).filter(Boolean).join(" ") || fallback;
+  }
   return fallback;
 }
 
 export function apiCode(error) {
-  const detail = error?.response?.data?.detail;
-  return detail && typeof detail === "object" ? detail.code : null;
+  const data = error?.response?.data;
+  return data && typeof data === "object" ? data.error || data.code : null;
 }
 
 export function resolveMedia(url) {
