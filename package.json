@@ -69,7 +69,7 @@
   "start": "node server/index.js",
   "build": "craco build && node scripts/prerender.js",
   "test": "craco test"
-}
+},
   "browserslist": {
     "production": [
       ">0.2%",
