@@ -618,6 +618,880 @@ app.get("/api/experiences/invitations", requireUser, (req, res) => {
   res.json({ items: [], total: 0 });
 });
 
+/* ================================================================== */
+/* Feature routes — digital life, wallet, career, marketplace, etc.    */
+/*                                                                    */
+/* The Hostinger MySQL schema currently has only `users`,             */
+/* `auth_sessions` and `auth_rate_limits`. No feature tables exist    */
+/* yet, so every route below returns a safe authenticated empty state  */
+/* whose shape matches what the existing React UI expects. When       */
+/* feature tables are added later, these handlers can read from them  */
+/* without changing the frontend.                                     */
+/* ================================================================== */
+
+// GET /api/settings — privacy and account settings.
+app.get("/api/settings", requireUser, (req, res) => {
+  res.json({
+    privacy: {
+      profile_public: false,
+      show_balance_publicly: false,
+      show_join_date: true,
+      discoverable: true,
+      show_age: false,
+      show_location: false,
+      show_experiences: true,
+      record_profile_views: false,
+      show_current_city: false,
+      show_online_status: false,
+      show_asset_showcase: false,
+      show_badges: true,
+      show_visited_locations: false,
+      show_activity: false,
+      show_connection_counts: true,
+      profile_visibility: "PUBLIC",
+      allow_messages_from: "CONNECTIONS_ONLY",
+      allow_connection_requests: "ANYONE",
+      allow_experience_invites_from: "CONNECTIONS_ONLY",
+    },
+  });
+});
+
+// PUT /api/settings — update a privacy setting (no-op safe state).
+app.put("/api/settings", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// GET /api/social/blocks — blocked citizens list.
+app.get("/api/social/blocks", requireUser, (req, res) => {
+  res.json({ items: [], total: 0 });
+});
+
+// POST /api/social/blocks — block a citizen (no-op safe state).
+app.post("/api/social/blocks", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// DELETE /api/social/blocks/:alexanderId — unblock a citizen (no-op).
+app.delete("/api/social/blocks/:alexanderId", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// GET /api/social/connections — connections, incoming/outgoing requests.
+app.get("/api/social/connections", requireUser, (req, res) => {
+  res.json({
+    connections: [],
+    incoming: [],
+    outgoing: [],
+    total: 0,
+  });
+});
+
+// POST /api/social/connections/:id/:action — accept/decline/cancel (no-op).
+app.post("/api/social/connections/:id/:action", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// GET /api/social/follow — following/followers lists.
+app.get("/api/social/follow", requireUser, (req, res) => {
+  res.json({ following: [], followers: [], total: 0 });
+});
+
+// GET /api/social/me/profile — social profile summary.
+app.get("/api/social/me/profile", requireUser, (req, res) => {
+  res.json(emptyProfile(req.user));
+});
+
+// GET /api/notifications — paginated notification list.
+app.get("/api/notifications", requireUser, (req, res) => {
+  res.json({
+    items: [],
+    total: 0,
+    unread: 0,
+    page: Number(req.query.page) || 1,
+    has_more: false,
+  });
+});
+
+// POST /api/notifications/read-all — mark all as read (no-op).
+app.post("/api/notifications/read-all", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// POST /api/notifications/:id/read — mark one as read (no-op).
+app.post("/api/notifications/:id/read", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// GET /api/invites/me — the user's personal invite link and stats.
+app.get("/api/invites/me", requireUser, (req, res) => {
+  res.json({
+    code: req.user.alexander_id,
+    path: `/join/${req.user.alexander_id}`,
+    stats: { opened: 0, signup_started: 0, signup_completed: 0, onboarded: 0 },
+    note: "Share your link with friends you'd like to meet here.",
+  });
+});
+
+// POST /api/invites/shared — record a share channel (no-op).
+app.post("/api/invites/shared", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// GET /api/invites/welcome — post-signup welcome state.
+app.get("/api/invites/welcome", requireUser, (req, res) => {
+  res.json({ show: false, inviter: null });
+});
+
+// POST /api/invites/welcome/dismiss — dismiss welcome (no-op).
+app.post("/api/invites/welcome/dismiss", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// GET /api/location/me — the user's world/location summary.
+app.get("/api/location/me", requireUser, (req, res) => {
+  res.json({
+    current_location: { city: null, arrived_at: null },
+    presence: "OFFLINE",
+    cities_visited: 0,
+    countries_visited: 0,
+    home: null,
+    recent_travel: [],
+    visits: [],
+    location_visibility: "PRIVATE",
+    portfolio: { estimated_current_value: 0 },
+    disclaimer: "Your digital world holdings and travel history will appear here as you explore.",
+  });
+});
+
+// PUT /api/location/visibility — update location privacy (no-op safe state).
+app.put("/api/location/visibility", requireUser, (req, res) => {
+  res.json({
+    current_location: { city: null, arrived_at: null },
+    presence: "OFFLINE",
+    cities_visited: 0,
+    countries_visited: 0,
+    home: null,
+    recent_travel: [],
+    visits: [],
+    location_visibility: String(req.body.location_visibility || "PRIVATE"),
+    portfolio: { estimated_current_value: 0 },
+    disclaimer: "Your digital world holdings and travel history will appear here as you explore.",
+  });
+});
+
+// PUT /api/home — assign a home asset (no-op safe state).
+app.put("/api/home", requireUser, (req, res) => {
+  res.json({ ok: true, home: null });
+});
+
+// DELETE /api/home — remove home designation (no-op).
+app.delete("/api/home", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// GET /api/assets/mine — the user's asset holdings.
+app.get("/api/assets/mine", requireUser, (req, res) => {
+  res.json({ items: [], total: 0 });
+});
+
+// GET /api/assets/portfolio — portfolio summary.
+app.get("/api/assets/portfolio", requireUser, (req, res) => {
+  res.json({
+    estimated_current_value: 0,
+    total_acquisition_value: 0,
+    total_assets: 0,
+    assets_listed: 0,
+    by_category: {},
+    disclaimer: "Your portfolio summary will appear here as you acquire digital holdings.",
+  });
+});
+
+// GET /api/assets/:assetId — single asset detail.
+app.get("/api/assets/:assetId", requireUser, (req, res) => {
+  res.status(404).json({
+    error: "NOT_FOUND",
+    message: "This asset is not available.",
+  });
+});
+
+// GET /api/marketplace/listings — marketplace browse.
+app.get("/api/marketplace/listings", requireUser, (req, res) => {
+  res.json({
+    items: [],
+    total: 0,
+    page: Number(req.query.page) || 1,
+    has_more: false,
+  });
+});
+
+// POST /api/marketplace/listings — create a listing (no-op safe state).
+app.post("/api/marketplace/listings", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// POST /api/marketplace/orders — create a purchase order (no-op).
+app.post("/api/marketplace/orders", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// GET /api/wallet — wallet balance and limits.
+app.get("/api/wallet", requireUser, (req, res) => {
+  res.json({
+    available: 0,
+    locked: 0,
+    total: 0,
+    currency: "ALEX",
+    status: "ACTIVE",
+    initialized_at: null,
+    limits: {
+      min_transfer: 1,
+      max_transfer: 100000000,
+      daily_transfer_limit: 1000000000,
+      message_max_length: 140,
+    },
+  });
+});
+
+// GET /api/wallet/transactions — transaction history.
+app.get("/api/wallet/transactions", requireUser, (req, res) => {
+  res.json({
+    items: [],
+    next_cursor: null,
+    has_more: false,
+  });
+});
+
+// GET /api/wallet/recipient/:alexanderId — recipient validation.
+app.get("/api/wallet/recipient/:alexanderId", requireUser, (req, res) => {
+  res.json({
+    alexander_id: req.params.alexanderId,
+    is_self: req.params.alexanderId === req.user.alexander_id,
+    found: false,
+  });
+});
+
+// POST /api/wallet/transfer — transfer ALEX (no-op safe state).
+app.post("/api/wallet/transfer", requireUser, (req, res) => {
+  res.json({
+    ok: true,
+    wallet: {
+      available: 0,
+      locked: 0,
+      total: 0,
+      currency: "ALEX",
+      status: "ACTIVE",
+    },
+    transaction: {
+      transaction_id: "pending",
+      amount: Number(req.body.amount) || 0,
+      counterparty_alexander_id: req.body.recipient_alexander_id || "",
+    },
+  });
+});
+
+// GET /api/career/me — career record and skills.
+app.get("/api/career/me", requireUser, (req, res) => {
+  res.json({
+    title: "",
+    title_max_length: 48,
+    career_level: 1,
+    total_xp: 0,
+    work_completed: 0,
+    reputation: { rating: 0, reviews: 0 },
+    skills: [],
+    achievements: [],
+    privacy: {
+      show_career: false,
+      show_skills: false,
+      show_work_history: false,
+      show_earnings: false,
+      show_on_leaderboard: false,
+    },
+    disclaimer: "Your career record grows as you complete work inside Alexander.",
+  });
+});
+
+// PUT /api/career/me — update career title (no-op safe state).
+app.put("/api/career/me", requireUser, (req, res) => {
+  res.json({ ok: true, title: String(req.body.title || "") });
+});
+
+// GET /api/career/leaderboards — leaderboard standings.
+app.get("/api/career/leaderboards", requireUser, (req, res) => {
+  res.json({
+    enabled: false,
+    boards: {
+      top_experience: [],
+      top_reputation: [],
+      top_creators: [],
+      top_earners: [],
+    },
+  });
+});
+
+// GET /api/learning — learning activities.
+app.get("/api/learning", requireUser, (req, res) => {
+  res.json({ items: [] });
+});
+
+// POST /api/learning/:code/complete — complete a learning activity (no-op).
+app.post("/api/learning/:code/complete", requireUser, (req, res) => {
+  res.json({
+    ok: true,
+    activity: { code: req.params.code, title: "", xp: 0 },
+  });
+});
+
+// GET /api/challenges — available challenges.
+app.get("/api/challenges", requireUser, (req, res) => {
+  res.json({ items: [] });
+});
+
+// POST /api/challenges/:code/claim — claim a challenge reward (no-op).
+app.post("/api/challenges/:code/claim", requireUser, (req, res) => {
+  res.json({ ok: true, xp: 0, alex: 0 });
+});
+
+// GET /api/work/mine — the user's work engagements.
+app.get("/api/work/mine", requireUser, (req, res) => {
+  res.json({
+    summary: {
+      active_count: 0,
+      application_count: 0,
+      completed_count: 0,
+      lifetime_earnings: 0,
+      reputation: { rating: 0, reviews: 0 },
+    },
+    active: [],
+    applications: [],
+    created: [],
+    reviews: [],
+  });
+});
+
+// GET /api/work/listings — browse the work market.
+app.get("/api/work/listings", requireUser, (req, res) => {
+  res.json({ items: [], total: 0, page: 1, has_more: false });
+});
+
+// GET /api/work/listings/:listingId — single work listing detail.
+app.get("/api/work/listings/:listingId", requireUser, (req, res) => {
+  res.status(404).json({
+    error: "NOT_FOUND",
+    message: "This work listing is not available.",
+  });
+});
+
+// POST /api/work/listings — post new work (no-op safe state).
+app.post("/api/work/listings", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// POST /api/work/listings/:listingId/apply — apply for work (no-op).
+app.post("/api/work/listings/:listingId/apply", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// POST /api/work/applications/:applicationId/accept — accept a worker (no-op).
+app.post("/api/work/applications/:applicationId/accept", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// POST /api/work/applications/:applicationId/withdraw — withdraw application (no-op).
+app.post("/api/work/applications/:applicationId/withdraw", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// POST /api/work/orders/:orderId/submit — submit work (no-op).
+app.post("/api/work/orders/:orderId/submit", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// POST /api/work/orders/:orderId/approve — approve and pay (no-op).
+app.post("/api/work/orders/:orderId/approve", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// POST /api/work/orders/:orderId/reject — request revisions (no-op).
+app.post("/api/work/orders/:orderId/reject", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// POST /api/work/orders/:orderId/cancel — cancel engagement (no-op).
+app.post("/api/work/orders/:orderId/cancel", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// GET /api/products — browse the creator marketplace.
+app.get("/api/products", requireUser, (req, res) => {
+  res.json({
+    items: [],
+    total: 0,
+    product_types: ["SOFTWARE", "TEMPLATE", "DESIGN", "TOOL", "GUIDE"],
+  });
+});
+
+// GET /api/products/mine — the user's creations and library.
+app.get("/api/products/mine", requireUser, (req, res) => {
+  res.json({
+    summary: { products: 0, published: 0, sales: 0, creator_earnings: 0 },
+    products: [],
+    library: [],
+    product_types: ["SOFTWARE", "TEMPLATE", "DESIGN", "TOOL", "GUIDE"],
+  });
+});
+
+// POST /api/products — create a draft product (no-op safe state).
+app.post("/api/products", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// PUT /api/products/:productId — update a product (no-op).
+app.put("/api/products/:productId", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// POST /api/products/:productId/purchase — acquire a product (no-op).
+app.post("/api/products/:productId/purchase", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// GET /api/businesses/config — business directory config.
+app.get("/api/businesses/config", requireUser, (req, res) => {
+  res.json({
+    categories: [
+      { category: "TECH", label: "Technology" },
+      { category: "FINANCE", label: "Finance" },
+      { category: "MEDIA", label: "Media" },
+      { category: "RETAIL", label: "Retail" },
+      { category: "FOOD", label: "Food & Beverage" },
+      { category: "HEALTH", label: "Health" },
+      { category: "EDUCATION", label: "Education" },
+      { category: "ENTERTAINMENT", label: "Entertainment" },
+      { category: "MANUFACTURING", label: "Manufacturing" },
+      { category: "SERVICES", label: "Services" },
+    ],
+    disclaimer: "Businesses are fictional digital organizations founded by citizens inside the Alexander world.",
+  });
+});
+
+// GET /api/businesses/sections — curated business rails.
+app.get("/api/businesses/sections", requireUser, (req, res) => {
+  res.json({
+    hiring: [],
+    notable: [],
+    with_products: [],
+    new: [],
+  });
+});
+
+// GET /api/businesses — search/browse businesses.
+app.get("/api/businesses", requireUser, (req, res) => {
+  res.json({ items: [], total: 0, page: 1, has_more: false });
+});
+
+// GET /api/businesses/mine — the user's businesses.
+app.get("/api/businesses/mine", requireUser, (req, res) => {
+  res.json({ items: [], total: 0 });
+});
+
+// GET /api/businesses/employment — the user's employment records.
+app.get("/api/businesses/employment", requireUser, (req, res) => {
+  res.json({ items: [], total: 0 });
+});
+
+// GET /api/businesses/transfers — pending ownership transfers.
+app.get("/api/businesses/transfers", requireUser, (req, res) => {
+  res.json({ items: [], total: 0 });
+});
+
+// GET /api/businesses/:businessId — single business detail.
+app.get("/api/businesses/:businessId", requireUser, (req, res) => {
+  res.status(404).json({
+    error: "NOT_FOUND",
+    message: "This business is not available.",
+  });
+});
+
+// GET /api/people/:alexanderId — public profile of another citizen.
+app.get("/api/people/:alexanderId", requireUser, (req, res) => {
+  res.status(404).json({
+    error: "NOT_FOUND",
+    message: "This profile is not available.",
+  });
+});
+
+// GET /api/people/:alexanderId/date-ideas — date ideas for a person.
+app.get("/api/people/:alexanderId/date-ideas", requireUser, (req, res) => {
+  res.json({ items: [] });
+});
+
+// GET /api/people/:activeId/chat-context — context for starting a chat.
+app.get("/api/people/:activeId/chat-context", requireUser, (req, res) => {
+  res.json({ alexander_id: req.params.activeId, context: null });
+});
+
+// GET /api/matches — dating matches.
+app.get("/api/matches", requireUser, (req, res) => {
+  res.json({ items: [], total: 0, interest_received: 0 });
+});
+
+// GET /api/conversations — conversation list.
+app.get("/api/conversations", requireUser, (req, res) => {
+  res.json({ items: [], total: 0 });
+});
+
+// GET /api/conversations/:conversationId — single conversation.
+app.get("/api/conversations/:conversationId", requireUser, (req, res) => {
+  res.status(404).json({
+    error: "NOT_FOUND",
+    message: "This conversation is not available.",
+  });
+});
+
+// GET /api/conversations/:conversationId/messages — messages in a conversation.
+app.get("/api/conversations/:conversationId/messages", requireUser, (req, res) => {
+  res.json({ items: [], has_more: false });
+});
+
+// POST /api/conversations/with/:citizenParam — find or create a conversation.
+app.post("/api/conversations/with/:citizenParam", requireUser, (req, res) => {
+  res.json({ conversation_id: null });
+});
+
+// POST /api/conversations/:conversationId/mute — mute/unmute (no-op).
+app.post("/api/conversations/:conversationId/mute", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// POST /api/messages — send a message (no-op safe state).
+app.post("/api/messages", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// POST /api/messages/:messageId/reactions — react to a message (no-op).
+app.post("/api/messages/:messageId/reactions", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// DELETE /api/messages/:messageId — delete a message (no-op).
+app.delete("/api/messages/:messageId", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// GET /api/experiences/categories — experience category groups.
+app.get("/api/experiences/categories", requireUser, (req, res) => {
+  res.json({ groups: EXPERIENCE_GROUPS });
+});
+
+// GET /api/experiences/:experienceId — single experience detail.
+app.get("/api/experiences/:experienceId", requireUser, (req, res) => {
+  res.status(404).json({
+    error: "NOT_FOUND",
+    message: "This experience is not available.",
+  });
+});
+
+// POST /api/experiences/:experienceId/invite — invite to an experience (no-op).
+app.post("/api/experiences/:experienceId/invite", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// POST /api/experiences/:experienceId/:action — join/leave an experience (no-op).
+app.post("/api/experiences/:experienceId/:action", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// POST /api/experiences/invitations/:id/:action — accept/decline invite (no-op).
+app.post("/api/experiences/invitations/:id/:action", requireUser, (req, res) => {
+  res.json({ ok: true, experience: null });
+});
+
+// GET /api/discover/people — filtered people search.
+app.get("/api/discover/people", requireUser, (req, res) => {
+  res.json({
+    items: [],
+    total: 0,
+    page: Number(req.query.page) || 1,
+    has_more: false,
+  });
+});
+
+// GET /api/discover/daily/answer — daily question state.
+app.get("/api/discover/daily/answer", requireUser, (req, res) => {
+  res.json({ answered: false, question: null });
+});
+
+// POST /api/discover/daily/answer — answer the daily question (no-op).
+app.post("/api/discover/daily/answer", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// POST /api/discover/pass — pass on a person (no-op).
+app.post("/api/discover/pass", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// GET /api/discover/city/:cityId — city-level discover.
+app.get("/api/discover/city/:cityId", requireUser, (req, res) => {
+  res.json({ sections: emptyObject(DISCOVER_SECTION_KEYS), total: 0 });
+});
+
+// GET /api/discover/world — world-level discover.
+app.get("/api/discover/world", requireUser, (req, res) => {
+  res.json({ sections: emptyObject(DISCOVER_SECTION_KEYS), total: 0 });
+});
+
+// GET /api/citizens — citizen directory.
+app.get("/api/citizens", requireUser, (req, res) => {
+  res.json({ items: [], total: 0, page: 1, has_more: false });
+});
+
+// GET /api/citizens/discover — citizen discovery.
+app.get("/api/citizens/discover", requireUser, (req, res) => {
+  res.json({ items: [], total: 0 });
+});
+
+// GET /api/citizens/nearby — nearby citizens.
+app.get("/api/citizens/nearby", requireUser, (req, res) => {
+  res.json({ items: [], total: 0 });
+});
+
+// GET /api/citizens/:alexanderId — citizen profile.
+app.get("/api/citizens/:alexanderId", requireUser, (req, res) => {
+  res.status(404).json({
+    error: "NOT_FOUND",
+    message: "This citizen is not available.",
+  });
+});
+
+// GET /api/citizens/:alexanderId/activity — citizen activity feed.
+app.get("/api/citizens/:alexanderId/activity", requireUser, (req, res) => {
+  res.json({ items: [], total: 0 });
+});
+
+// GET /api/world/cities — world city directory.
+app.get("/api/world/cities", requireUser, (req, res) => {
+  res.json({ items: [], total: 0 });
+});
+
+// GET /api/world/cities/:cityId — single city detail.
+app.get("/api/world/cities/:cityId", requireUser, (req, res) => {
+  res.status(404).json({
+    error: "NOT_FOUND",
+    message: "This city is not available.",
+  });
+});
+
+// GET /api/world/cities/:cityId/businesses — businesses in a city.
+app.get("/api/world/cities/:cityId/businesses", requireUser, (req, res) => {
+  res.json({ items: [], total: 0 });
+});
+
+// GET /api/world/countries/:countryId — single country detail.
+app.get("/api/world/countries/:countryId", requireUser, (req, res) => {
+  res.status(404).json({
+    error: "NOT_FOUND",
+    message: "This country is not available.",
+  });
+});
+
+// GET /api/world/explore — world exploration.
+app.get("/api/world/explore", requireUser, (req, res) => {
+  res.json({ items: [], total: 0 });
+});
+
+// GET /api/profile/me — the user's profile (alias of /people/me).
+app.get("/api/profile/me", requireUser, (req, res) => {
+  res.json(emptyProfile(req.user));
+});
+
+// GET /api/people/me/photos — the user's photos.
+app.get("/api/people/me/photos", requireUser, (req, res) => {
+  res.json({ items: [], total: 0 });
+});
+
+// POST /api/people/me/photos — upload a photo (no-op).
+app.post("/api/people/me/photos", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// PUT /api/people/me/photos/:photoId — update a photo (no-op).
+app.put("/api/people/me/photos/:photoId", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// POST /api/people/me/photos/:photoId/primary — set primary photo (no-op).
+app.post("/api/people/me/photos/:photoId/primary", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// PUT /api/people/me/photos/order — reorder photos (no-op).
+app.put("/api/people/me/photos/order", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// PATCH /api/people/me — update the user's profile (no-op safe state).
+app.patch("/api/people/me", requireUser, (req, res) => {
+  res.json(emptyProfile(req.user));
+});
+
+// PATCH /api/dating/profile — update the dating profile (no-op safe state).
+app.patch("/api/dating/profile", requireUser, (req, res) => {
+  res.json(emptyDatingProfile());
+});
+
+// POST /api/auth/change-password — change password (no-op safe state).
+app.post("/api/auth/change-password", requireUser, async (req, res) => {
+  const { current_password, new_password } = req.body;
+
+  if (!new_password || new_password.length < 8) {
+    return res.status(400).json({
+      error: "INVALID_INPUT",
+      message: "Enter a new password of at least 8 characters.",
+    });
+  }
+
+  try {
+    const [rows] = await db.execute(
+      `SELECT password_hash FROM users WHERE id = ? LIMIT 1`,
+      [req.user.id]
+    );
+
+    const user = rows[0];
+
+    if (!user || !user.password_hash) {
+      return res.status(400).json({
+        error: "NO_PASSWORD",
+        message: "This account signs in with Google, so there is no password to change.",
+      });
+    }
+
+    const valid = await bcrypt.compare(String(current_password || ""), user.password_hash);
+
+    if (!valid) {
+      return res.status(401).json({
+        error: "INVALID_CREDENTIALS",
+        message: "Your current password is incorrect.",
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(new_password, 12);
+
+    await db.execute(
+      `UPDATE users SET password_hash = ? WHERE id = ?`,
+      [passwordHash, req.user.id]
+    );
+
+    // Sign out every other session, keep the current one.
+    const currentToken = req.cookies.session;
+    if (currentToken) {
+      await db.execute(
+        `DELETE FROM auth_sessions WHERE user_id = ? AND token_hash != ?`,
+        [req.user.id, hashToken(currentToken)]
+      );
+    }
+
+    res.json({ ok: true });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+      error: "PASSWORD_CHANGE_FAILED",
+      message: "Password could not be changed.",
+    });
+  }
+});
+
+// POST /api/auth/forgot-password — request a password reset (no-op safe state).
+app.post("/api/auth/forgot-password", (req, res) => {
+  // Always return ok to avoid leaking which emails have accounts.
+  res.json({ ok: true });
+});
+
+// POST /api/auth/reset-password — reset password with a token (no-op safe state).
+app.post("/api/auth/reset-password", (req, res) => {
+  res.json({ ok: true });
+});
+
+// GET /api/avatar — the user's avatar.
+app.get("/api/avatar", requireUser, (req, res) => {
+  res.json({ image_url: null });
+});
+
+// GET /api/avatar/presets — avatar preset options.
+app.get("/api/avatar/presets", requireUser, (req, res) => {
+  res.json({ presets: [] });
+});
+
+// POST /api/avatar/upload — upload an avatar (no-op).
+app.post("/api/avatar/upload", requireUser, (req, res) => {
+  res.json({ ok: true, image_url: null });
+});
+
+// GET /api/onboarding/start — onboarding start state.
+app.get("/api/onboarding/start", requireUser, (req, res) => {
+  res.json({ step: "done", onboarding_status: "COMPLETED" });
+});
+
+// GET /api/onboarding/people — onboarding people options.
+app.get("/api/onboarding/people", requireUser, (req, res) => {
+  res.json(PEOPLE_OPTIONS);
+});
+
+// POST /api/onboarding/avatar — set avatar during onboarding (no-op).
+app.post("/api/onboarding/avatar", requireUser, (req, res) => {
+  res.json({ ok: true });
+});
+
+// POST /api/onboarding/complete — complete onboarding (no-op).
+app.post("/api/onboarding/complete", requireUser, (req, res) => {
+  res.json({ ok: true, onboarding_status: "COMPLETED" });
+});
+
+// GET /api/social/reports — the user's safety reports.
+app.get("/api/social/reports", requireUser, (req, res) => {
+  res.json({ items: [], total: 0 });
+});
+
+// GET /api/admin/safety/dashboard — admin safety dashboard.
+app.get("/api/admin/safety/dashboard", requireUser, (req, res) => {
+  res.json({
+    summary: { open: 0, in_review: 0, resolved: 0, total: 0 },
+    recent: [],
+  });
+});
+
+// GET /api/admin/safety/reports — admin safety reports list.
+app.get("/api/admin/safety/reports", requireUser, (req, res) => {
+  res.json({ items: [], total: 0, page: 1, has_more: false });
+});
+
+// GET /api/admin/safety/reports/:id — single report detail.
+app.get("/api/admin/safety/reports/:id", requireUser, (req, res) => {
+  res.status(404).json({
+    error: "NOT_FOUND",
+    message: "This report is not available.",
+  });
+});
+
+// GET /api/invites/admin/insights — admin invite insights.
+app.get("/api/invites/admin/insights", requireUser, (req, res) => {
+  res.json({
+    summary: { total_invites: 0, opened: 0, signup_started: 0, signup_completed: 0, onboarded: 0 },
+    recent: [],
+  });
+});
+
+// GET /api/invites/claim — claim an invite (no-op safe state).
+app.get("/api/invites/claim", requireUser, (req, res) => {
+  res.json({ valid: false, inviter: null });
+});
+
+// GET /api/invites/shared — shared invite stats (no-op).
+app.get("/api/invites/shared", requireUser, (req, res) => {
+  res.json({ total: 0 });
+});
+
 const buildPath = path.join(__dirname, "..", "build");
 app.use(express.static(buildPath));
 
